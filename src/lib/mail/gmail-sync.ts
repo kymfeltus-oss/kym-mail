@@ -37,10 +37,14 @@ const SYNC_LOCK_MS = 90_000;
 const GMAIL_CATCHUP_INTERVAL_MS = 5 * 60 * 1000;
 
 function identityForMessage(message: NormalizedGmailMessage, identities: MailIdentity[]) {
-  const candidates = message.isSent
-    ? [message.fromAddress]
-    : [...message.toAddresses, ...message.ccAddresses, ...message.bccAddresses];
-  return identities.find((identity) => candidates.includes(identity.email_address)) ?? null;
+  const senderIdentity = message.isSent
+    ? identities.find((identity) => identity.email_address === message.fromAddress)
+    : null;
+  if (senderIdentity) return senderIdentity;
+  if (message.isSent && !message.isInbox) return null;
+
+  const recipientAddresses = [...message.toAddresses, ...message.ccAddresses, ...message.bccAddresses];
+  return identities.find((identity) => recipientAddresses.includes(identity.email_address)) ?? null;
 }
 
 function initialQuery(identities: MailIdentity[]) {

@@ -63,19 +63,24 @@ export async function GET(request: NextRequest) {
   }
 
   const tokens = await tokenResponse.json() as GoogleTokenResponse;
-  const [{ data: existingCredentials }, profileResponse, sendAsResponse] = await Promise.all([
+  const [{ data: existingCredentials }, { data: existingConnection, error: existingConnectionError }, profileResponse, sendAsResponse] = await Promise.all([
     database.from("mail_connection_credentials").select("encrypted_refresh_token").eq("mail_connection_id", state.mailConnectionId).maybeSingle(),
+    database.from("mail_connections").select("provider_account_id, sync_history_id, initial_sync_completed_at").eq("id", state.mailConnectionId).eq("owner_id", state.ownerId).maybeSingle(),
     fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", { headers: { authorization: `Bearer ${tokens.access_token}` } }),
     fetch("https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs", { headers: { authorization: `Bearer ${tokens.access_token}` } })
   ]);
 
   if (!profileResponse.ok) return redirectToApp(env.APP_URL, "mailError=profile_lookup");
   if (!sendAsResponse.ok) return redirectToApp(env.APP_URL, "mailError=send_as_lookup");
+  if (existingConnectionError || !existingConnection) return redirectToApp(env.APP_URL, "mailError=connection_lookup");
   const encryptedRefreshToken = tokens.refresh_token ? encryptToken(tokens.refresh_token) : existingCredentials?.encrypted_refresh_token;
   if (!encryptedRefreshToken) return redirectToApp(env.APP_URL, "mailError=missing_refresh_token");
 
   const profile = await profileResponse.json() as GmailProfile;
   const sendAs = await sendAsResponse.json() as { sendAs?: GmailSendAs[] };
+  const sameProviderAccount = existingConnection.provider_account_id === profile.emailAddress.toLowerCase();
+  const preservedHistoryId = sameProviderAccount ? existingConnection.sync_history_id : null;
+  const preservedInitialSync = sameProviderAccount && preservedHistoryId ? existingConnection.initial_sync_completed_at : null;
   const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
   const encryptedAccessToken = encryptToken(tokens.access_token);
 
@@ -92,7 +97,8 @@ export async function GET(request: NextRequest) {
     provider_account_id: profile.emailAddress.toLowerCase(),
     connection_state: "connected",
     granted_scopes: (tokens.scope ?? "").split(" ").filter(Boolean),
-    sync_history_id: profile.historyId,
+    sync_history_id: preservedHistoryId,
+    initial_sync_completed_at: preservedInitialSync,
     sync_error: null,
     updated_at: new Date().toISOString()
   }).eq("id", state.mailConnectionId).eq("owner_id", state.ownerId);
@@ -116,7 +122,6 @@ export async function GET(request: NextRequest) {
   try {
     const watch = await provider.createWatch(env.GMAIL_PUBSUB_TOPIC);
     await database.from("mail_connections").update({
-      sync_history_id: watch.historyId,
       watch_expires_at: watch.expiration.toISOString(),
       sync_error: null,
       updated_at: new Date().toISOString()
