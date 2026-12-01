@@ -16,7 +16,7 @@ export function WelcomeBackPanel() {
       <p className="mt-1 text-xs leading-4 text-[#C5D0E0]">Enter your PIN to open the private workspace.</p>
       <form action={action} className="mt-3">
         <label className="block text-[11px] font-semibold text-[#F4F7FB]" htmlFor="account-pin">Access PIN
-          <input id="account-pin" name="pin" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={6} pattern="[0-9]{6}" type="password" className="mt-1 w-full rounded-lg border border-[#243044] bg-[#0b1220]/90 px-3 py-2 tracking-[.35em] text-sm font-normal outline-none transition focus:border-[#22D3EE] focus:shadow-[0_0_0_3px_rgba(34,211,238,.28)]" />
+          <input id="account-pin" name="pin" required inputMode="numeric" autoComplete="off" minLength={4} maxLength={4} pattern="[0-9]{4}" type="password" className="mt-1 w-full rounded-lg border border-[#243044] bg-[#0b1220]/90 px-3 py-2 tracking-[.35em] text-sm font-normal outline-none transition focus:border-[#22D3EE] focus:shadow-[0_0_0_3px_rgba(34,211,238,.28)]" />
         </label>
         {state.message ? <p role="alert" className="mt-2 rounded-lg bg-[#2A1218] px-3 py-2 text-xs text-[#FB7185]">{state.message}</p> : null}
         <button disabled={pending} className="kym-action mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(34,211,238,.28)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22D3EE] active:translate-y-0 active:scale-[.99] disabled:cursor-wait disabled:opacity-60 motion-reduce:transform-none">

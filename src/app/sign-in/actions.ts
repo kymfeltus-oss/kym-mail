@@ -4,6 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { log } from "@/lib/logger";
+import { resolveOwnerUser } from "@/lib/auth/owner-context";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -36,8 +37,8 @@ function recordFailure(key: string) {
 
 async function openOwnerSession() {
   const admin = createSupabaseAdminClient();
-  const { data: listed, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 2 });
-  const owner = listed?.users.length === 1 ? listed.users[0] : undefined;
+  const { data: listed, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  const owner = resolveOwnerUser(listed?.users ?? [], process.env.KYM_DEV_OWNER_EMAIL);
   if (listError || !owner?.email) return false;
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: owner.email });
   const tokenHash = link?.properties?.hashed_token;
@@ -52,7 +53,7 @@ export async function signIn(_: SignInState, formData: FormData): Promise<SignIn
   if (blocked(key)) return { message: "Too many attempts. Wait a few minutes and try again." };
   const expected = process.env.OWNER_ACCESS_PIN?.trim();
   const entered = String(formData.get("pin") ?? "").replace(/\s/g, "");
-  if (!expected || !pinMatches(entered, expected)) {
+  if (!/^\d{4}$/.test(entered) || !expected || !/^\d{4}$/.test(expected) || !pinMatches(entered, expected)) {
     recordFailure(key);
     log("warn", "auth.pin_rejected");
     return { message: expected ? "That PIN is not correct." : "Owner access is not configured." };

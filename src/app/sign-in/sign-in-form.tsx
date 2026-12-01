@@ -9,7 +9,7 @@ const initialState: SignInState = {};
 export function SignInForm() {
   const [state, action, pending] = useActionState(signIn, initialState);
   return <form action={action} className="mt-9 space-y-5">
-    <div><label htmlFor="pin" className="mb-2 block text-sm font-medium text-[#F4F7FB]">Access PIN</label><input id="pin" name="pin" type="password" inputMode="numeric" autoComplete="off" required minLength={6} maxLength={6} pattern="[0-9]{6}" className="w-full rounded-xl border border-[#1C283C] bg-[#101828] px-4 py-3.5 tracking-[.4em] text-[#F4F7FB] shadow-sm" /></div>
+    <div><label htmlFor="pin" className="mb-2 block text-sm font-medium text-[#F4F7FB]">Access PIN</label><input id="pin" name="pin" type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={4} pattern="[0-9]{4}" className="w-full rounded-xl border border-[#1C283C] bg-[#101828] px-4 py-3.5 tracking-[.4em] text-[#F4F7FB] shadow-sm" /></div>
     {state.message && <p role="alert" className="rounded-xl border border-[#22D3EE]/25 bg-[#122033] px-4 py-3 text-sm text-[#67E8F9]">{state.message}</p>}
     <button disabled={pending} className="group flex w-full items-center justify-center gap-2 rounded-xl kym-action px-4 py-3.5 font-semibold text-white shadow-[0_12px_30px_rgba(37,99,235,.22)] transition  disabled:cursor-wait disabled:opacity-70">
       {pending ? <><LoaderCircle className="size-4 animate-spin" /> Opening workspace</> : <>Enter workspace <ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></>}

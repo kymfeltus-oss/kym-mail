@@ -10,6 +10,14 @@ export type OwnerContext = {
   database: SupabaseClient;
 };
 
+export function resolveOwnerUser(users: User[], ownerEmail?: string): User | undefined {
+  const normalizedEmail = ownerEmail?.trim().toLowerCase();
+  if (normalizedEmail) {
+    return users.find((candidate) => candidate.email?.toLowerCase() === normalizedEmail);
+  }
+  return users.length === 1 ? users[0] : undefined;
+}
+
 async function getDevelopmentOwnerContext(): Promise<OwnerContext> {
   const publicEnv = getPublicEnv();
   const devEnv = getDevAuthEnv();
@@ -18,7 +26,7 @@ async function getDevelopmentOwnerContext(): Promise<OwnerContext> {
   });
   const { data, error } = await database.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (error) throw new ConfigurationError("Development owner could not be resolved.");
-  const user = data.users.find((candidate) => candidate.email?.toLowerCase() === devEnv.KYM_DEV_OWNER_EMAIL.toLowerCase());
+  const user = resolveOwnerUser(data.users, devEnv.KYM_DEV_OWNER_EMAIL);
   if (!user) throw new ConfigurationError("Development owner does not exist.");
   log("warn", "auth.development_bypass_active");
   return { mode: "development-bypass", user, database };
