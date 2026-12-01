@@ -38,14 +38,47 @@ function recordFailure(key: string) {
 async function openOwnerSession() {
   const admin = createSupabaseAdminClient();
   const { data: listed, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  if (listError) {
+    log("error", "auth.pin_session_step_failed", {
+      stage: "list_users",
+      errorName: listError.name,
+      errorCode: listError.code,
+      status: listError.status
+    });
+    return false;
+  }
   const owner = resolveOwnerUser(listed?.users ?? [], process.env.KYM_DEV_OWNER_EMAIL);
-  if (listError || !owner?.email) return false;
+  if (!owner?.email) {
+    log("error", "auth.pin_session_step_failed", { stage: "owner_not_found" });
+    return false;
+  }
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: owner.email });
+  if (linkError) {
+    log("error", "auth.pin_session_step_failed", {
+      stage: "generate_link",
+      errorName: linkError.name,
+      errorCode: linkError.code,
+      status: linkError.status
+    });
+    return false;
+  }
   const tokenHash = link?.properties?.hashed_token;
-  if (linkError || !tokenHash) return false;
+  if (!tokenHash) {
+    log("error", "auth.pin_session_step_failed", { stage: "magic_link_token_missing" });
+    return false;
+  }
   const supabase = await createSupabaseServerClient();
   const { error: verifyError } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
-  return !verifyError;
+  if (verifyError) {
+    log("error", "auth.pin_session_step_failed", {
+      stage: "verify_otp",
+      errorName: verifyError.name,
+      errorCode: verifyError.code,
+      status: verifyError.status
+    });
+    return false;
+  }
+  return true;
 }
 
 export async function signIn(_: SignInState, formData: FormData): Promise<SignInState> {
